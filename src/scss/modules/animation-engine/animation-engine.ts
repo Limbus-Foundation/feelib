@@ -1,6 +1,6 @@
 // ANIMATION ENGINE [CLASS] :
 
-type FEEPartName = Exclude<keyof FEEExpression, "mode" | "repeat">;
+type FEEPartName = "leftEye" | "rightEye" | "nose" | "mouth";
 type FEERender = FEEPart["render"];
 
 interface FEEPose {
@@ -88,17 +88,117 @@ export class AnimationEngine {
 
 	};
 
+	private isFrames = (polygon: FEEPolygon): polygon is number[][] => {
+		return Array.isArray(polygon[0]);
+	};
+
 	private countSegments = (expression: FEEExpression): number => {
 
 		let longest = 1;
 
 		for (const name of PART_NAMES) {
-			const transform = expression[name]?.transform;
-			if (!transform) continue;
-			longest = Math.max(longest, transform.x.length, transform.y.length, transform.width.length, transform.height.length, transform.rotation?.length ?? 0, transform.radius?.length ?? 0);
+
+			const part = expression[name];
+			if (!part) continue;
+
+			const transform = part.transform;
+			const polygon = part.render.polygon;
+
+			const polygonLength = polygon && this.isFrames(polygon) ? polygon.length : 1;
+			const radius = part.render.radius;
+			const radiusLength = radius && this.isFrames(radius) ? radius.length : 1;
+			const bezier = part.render.bezier;
+			const bezierLength = bezier && this.isBezierFrames(bezier) ? bezier.length : 1;
+
+			longest = Math.max(
+				longest,
+				transform.x.length,
+				transform.y.length,
+				transform.width.length,
+				transform.height.length,
+				transform.rotation?.length ?? 0,
+				transform.radius?.length ?? 0,
+				polygonLength,
+				radiusLength,
+				bezierLength
+			);
+
 		};
 
 		return longest - 1;
+
+	};
+
+	private frameAt = (track: FEEPolygon | undefined, index: number): number[] => {
+
+		if (!track || track.length === 0) return [];
+		if (!this.isFrames(track)) return track;
+
+		return track[Math.min(index, track.length - 1)];
+
+	};
+
+	private isBezierFrames = (bezier: FEEBezier): bezier is number[][][] => {
+		return bezier.some(item => Array.isArray(item[0]));
+	};
+
+	private curvesAt = (render: FEERender, index: number): number[][] => {
+
+		const bezier = render.bezier;
+		if (!bezier || bezier.length === 0) return [];
+		if (!this.isBezierFrames(bezier)) return bezier;
+
+		return bezier[Math.min(index, bezier.length - 1)];
+
+	};
+
+	private isCurved = (curve: number[] | undefined): boolean => curve !== undefined && curve.length === 4;
+
+	// PONTOS DE CONTROLE DE TODAS AS ARESTAS : ARESTA RETA VIRA CONTROLE EM CIMA DA PRÓPRIA LINHA
+	private controlsAt = (render: FEERender, index: number, points: number[]): number[] => {
+
+		const curves = this.curvesAt(render, index);
+		const controls: number[] = [];
+
+		for (let edge = 0; edge < points.length / 2; edge++) {
+
+			const curve = curves[edge];
+
+			if (this.isCurved(curve)) {
+				controls.push(...curve);
+				continue;
+			};
+
+			const next = (edge * 2 + 2) % points.length;
+			const [x, y, nextX, nextY] = [points[edge * 2], points[edge * 2 + 1], points[next], points[next + 1]];
+
+			controls.push(this.lerp(x, nextX, 1 / 3), this.lerp(y, nextY, 1 / 3), this.lerp(x, nextX, 2 / 3), this.lerp(y, nextY, 2 / 3));
+
+		};
+
+		return controls;
+
+	};
+
+	// PONTO SEM RADIUS INDIVIDUAL (OU NEGATIVO) USA O GLOBAL
+	private cornersAt = (render: FEERender, index: number, count: number, globalRadius: number): number[] => {
+
+		const radius = this.frameAt(render.radius, index);
+		const curves = this.curvesAt(render, index);
+
+		return Array.from({ length: count }, (_, corner) => {
+			// CANTO QUE ENCOSTA EM UMA CURVA NÃO É ARREDONDADO
+			if (this.isCurved(curves[corner]) || this.isCurved(curves[(corner - 1 + count) % count])) return 0;
+			return radius[corner] >= 0 ? radius[corner] : globalRadius;
+		});
+
+	};
+
+	private lerpPolygon = (start: number[], end: number[], amount: number): number[] => {
+
+		if (start.length !== end.length) return start;
+
+		return start.map((point, index) => this.lerp(point, end[index], amount));
 
 	};
 
@@ -109,7 +209,7 @@ export class AnimationEngine {
 
 		this.startTime ??= time;
 
-		const duration = KEYFRAME_DURATION;
+		const duration = expression.speed || KEYFRAME_DURATION;
 		const segments = this.countSegments(expression);
 		const cycle = segments * duration;
 
@@ -140,13 +240,13 @@ export class AnimationEngine {
 
 		};
 
-		this.draw();
+		this.draw(index, amount);
 
 		this.frameId = finished ? null : requestAnimationFrame(this.animate);
 
 	};
 
-	private draw = (): void => {
+	private draw = (index: number, amount: number): void => {
 
 		const expression = this.expression;
 		if (!expression) return;
@@ -154,14 +254,17 @@ export class AnimationEngine {
 		this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
 		for (const name of PART_NAMES) {
+
 			const part = expression[name];
 			const pose = this.poses.get(name);
-			if (part && pose) this.drawPart(expression.mode, part.render, pose);
+
+			if (part && pose) this.drawPart(expression.mode, part.render, pose, index, amount);
+
 		};
 
 	};
 
-	private drawPart = (mode: FEEMode, render: FEERender, pose: FEEPose): void => {
+	private drawPart = (mode: FEEMode, render: FEERender, pose: FEEPose, index: number, amount: number): void => {
 
 		this.context.save();
 
@@ -170,7 +273,7 @@ export class AnimationEngine {
 		this.context.translate(-pose.width / 2, -pose.height / 2);
 
 		if (mode === "IMAGE") this.drawImage(render, pose);
-		if (mode === "POLYGON") this.drawPolygon(render, pose);
+		if (mode === "POLYGON") this.drawPolygon(render, pose, index, amount);
 
 		this.context.restore();
 
@@ -184,7 +287,7 @@ export class AnimationEngine {
 
 		if (!image) {
 			image = new Image();
-			image.onload = () => this.draw();
+			image.onload = () => this.draw(0, 0);
 			image.src = render.image;
 			this.images.set(render.image, image);
 		};
@@ -193,23 +296,67 @@ export class AnimationEngine {
 
 	};
 
-	private tracePath = (vertices: [number, number][], radius: number): void => {
+	private tracePath = (vertices: [number, number][], radii: number[], controls: number[]): void => {
 
 		const count = vertices.length;
-		const [firstX, firstY] = vertices[0];
-		const [lastX, lastY] = vertices[count - 1];
+		if (count < 2) return;
+
+		const corners = vertices.map((current, i) => this.limitRadius(vertices[(i - 1 + count) % count], current, vertices[(i + 1) % count], radii[i]));
 
 		this.context.beginPath();
-		this.context.moveTo((lastX + firstX) / 2, (lastY + firstY) / 2);
+
+		const [startX, startY] = this.cornerEdge(vertices, corners, 0, 1);
+		this.context.moveTo(startX, startY);
 
 		for (let i = 0; i < count; i++) {
-			const current = vertices[i];
-			const next = vertices[(i + 1) % count];
-			const previous = vertices[(i - 1 + count) % count];
-			this.context.arcTo(current[0], current[1], next[0], next[1], this.limitRadius(previous, current, next, radius));
+
+			const next = (i + 1) % count;
+			const [endX, endY] = this.cornerEdge(vertices, corners, next, i);
+			const [c1x, c1y, c2x, c2y] = controls.slice(i * 4, i * 4 + 4);
+
+			if (this.isStraight(vertices[i], vertices[next], c1x, c1y) && this.isStraight(vertices[i], vertices[next], c2x, c2y)) this.context.lineTo(endX, endY);
+			else this.context.bezierCurveTo(c1x, c1y, c2x, c2y, endX, endY);
+
+			if (corners[next] > 0) {
+				const [outX, outY] = this.cornerEdge(vertices, corners, next, (next + 1) % count);
+				this.context.arcTo(vertices[next][0], vertices[next][1], outX, outY, corners[next]);
+			};
+
 		};
 
 		this.context.closePath();
+
+	};
+
+	// ONDE A CURVA DO CANTO COMEÇA, NA DIREÇÃO DO VIZINHO
+	private cornerEdge = (vertices: [number, number][], corners: number[], corner: number, neighbor: number): [number, number] => {
+
+		const [x, y] = vertices[corner];
+		if (corners[corner] <= 0) return [x, y];
+
+		const count = vertices.length;
+		const previous = vertices[(corner - 1 + count) % count];
+		const next = vertices[(corner + 1) % count];
+		const angle = this.angleBetween(previous, vertices[corner], next);
+		const length = Math.hypot(vertices[neighbor][0] - x, vertices[neighbor][1] - y);
+		const amount = corners[corner] / Math.tan(angle / 2) / length;
+
+		return [this.lerp(x, vertices[neighbor][0], amount), this.lerp(y, vertices[neighbor][1], amount)];
+
+	};
+
+	private isStraight = (start: [number, number], end: [number, number], x: number, y: number): boolean => {
+		return Math.abs((end[0] - start[0]) * (y - start[1]) - (end[1] - start[1]) * (x - start[0])) < 0.01;
+	};
+
+	private angleBetween = (previous: [number, number], current: [number, number], next: [number, number]): number => {
+
+		const ax = previous[0] - current[0];
+		const ay = previous[1] - current[1];
+		const bx = next[0] - current[0];
+		const by = next[1] - current[1];
+
+		return Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by)))));
 
 	};
 
@@ -219,28 +366,40 @@ export class AnimationEngine {
 		const ay = previous[1] - current[1];
 		const bx = next[0] - current[0];
 		const by = next[1] - current[1];
+
 		const lengthA = Math.hypot(ax, ay);
 		const lengthB = Math.hypot(bx, by);
 
 		if (lengthA === 0 || lengthB === 0) return 0;
 
-		const angle = Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (lengthA * lengthB))));
+		const angle = this.angleBetween(previous, current, next);
 
 		return Math.max(0, Math.min(radius, Math.min(lengthA, lengthB) / 2 * Math.tan(angle / 2)));
 
 	};
 
-	private drawPolygon = (render: FEERender, pose: FEEPose): void => {
+	private drawPolygon = (render: FEERender, pose: FEEPose, index: number, amount: number): void => {
 
-		const points = render.polygon;
-		if (!points || points.length < 6) return;
+		const start = this.frameAt(render.polygon, index);
+		const end = this.frameAt(render.polygon, index + 1);
 
+		if (start.length < (render.bezier ? 4 : 6) || end.length !== start.length) return;
+
+		const points = this.lerpPolygon(start, end, amount);
 		const vertices: [number, number][] = [];
-		for (let i = 0; i + 1 < points.length; i += 2) vertices.push([points[i] * pose.width, points[i + 1] * pose.height]);
 
-		this.tracePath(vertices, pose.radius);
+		for (let i = 0; i + 1 < points.length; i += 2) {
+			vertices.push([points[i] * pose.width, points[i + 1] * pose.height]);
+		};
 
-		this.context.fillStyle = "white";
+		const count = vertices.length;
+		const radii = this.lerpPolygon(this.cornersAt(render, index, count, pose.radius), this.cornersAt(render, index + 1, count, pose.radius), amount);
+
+		const controls = this.lerpPolygon(this.controlsAt(render, index, start), this.controlsAt(render, index + 1, end), amount);
+
+		this.tracePath(vertices, radii, controls.map((value, i) => value * (i % 2 === 0 ? pose.width : pose.height)));
+
+		this.context.fillStyle = this.expression?.color || "white";
 		this.context.fill();
 
 	};
