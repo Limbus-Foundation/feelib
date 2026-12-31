@@ -11,6 +11,8 @@ It provides a declarative API for defining, interpolating and animating facial e
 
 Feelib focuses on procedural animation primitives rather than predefined character designs or expressions.
 
+<img width="100%" alt="bot-expressions" src="https://github.com/user-attachments/assets/94179f9c-84f6-4336-a951-38e736b12a84" />
+
 ---
 
 # Installation
