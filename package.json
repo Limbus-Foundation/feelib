@@ -1,6 +1,6 @@
 {
     "name": "@limbusfoundation/feelib",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "FEE ( Facial Expression Engine ) is a procedural facial animation library for creating and animating expressive digital characters using Canvas 2D, polygons and Bézier curves.",
     "publishConfig": {
         "access": "public"
