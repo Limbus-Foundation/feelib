@@ -36,4 +36,5 @@ export interface FEEExpression {
     rightEye: FEEPart;
     nose: FEEPart;
     mouth: FEEPart;
+    head? : FEEPart;
 }

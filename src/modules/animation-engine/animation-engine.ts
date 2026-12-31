@@ -8,7 +8,7 @@ import type {
     FEEBezier
 } from "../../types/types.js";
 
-type FEEPartName = "leftEye" | "rightEye" | "nose" | "mouth";
+type FEEPartName = "leftEye" | "rightEye" | "nose" | "mouth" | "head";
 type FEERender = FEEPart["render"];
 
 interface FEEPose {
@@ -20,7 +20,7 @@ interface FEEPose {
 	radius: number;
 };
 
-const PART_NAMES: FEEPartName[] = ["leftEye", "rightEye", "nose", "mouth"];
+const PART_NAMES: FEEPartName[] = ["head", "leftEye", "rightEye", "nose", "mouth"];
 const KEYFRAME_DURATION = 400;
 const DEFAULT_POSE: FEEPose = { x: 0, y: 0, width: 0, height: 0, rotation: 0, radius: 0 };
 
@@ -162,7 +162,6 @@ export class AnimationEngine {
 
 	private isCurved = (curve: number[] | undefined): boolean => curve !== undefined && curve.length === 4;
 
-	// PONTOS DE CONTROLE DE TODAS AS ARESTAS : ARESTA RETA VIRA CONTROLE EM CIMA DA PRÓPRIA LINHA
 	private controlsAt = (render: FEERender, index: number, points: number[]): number[] => {
 
 		const curves = this.curvesAt(render, index);
@@ -188,14 +187,12 @@ export class AnimationEngine {
 
 	};
 
-	// PONTO SEM RADIUS INDIVIDUAL (OU NEGATIVO) USA O GLOBAL
 	private cornersAt = (render: FEERender, index: number, count: number, globalRadius: number): number[] => {
 
 		const radius = this.frameAt(render.radius, index);
 		const curves = this.curvesAt(render, index);
 
 		return Array.from({ length: count }, (_, corner) => {
-			// CANTO QUE ENCOSTA EM UMA CURVA NÃO É ARREDONDADO
 			if (this.isCurved(curves[corner]) || this.isCurved(curves[(corner - 1 + count) % count])) return 0;
 			return radius[corner] >= 0 ? radius[corner] : globalRadius;
 		});
@@ -254,6 +251,14 @@ export class AnimationEngine {
 
 	};
 
+	private hasShape = (mode: FEEMode, render: FEERender, pose: FEEPose): boolean => {
+		if (pose.width <= 0 || pose.height <= 0) return false;
+		if (mode === "POLYGON") return !!render.polygon?.length;
+
+		const image = this.images.get(render.image ?? "");
+		return !!image && image.complete && image.naturalWidth > 0;
+	};
+
 	private draw = (index: number, amount: number): void => {
 
 		const expression = this.expression;
@@ -261,20 +266,27 @@ export class AnimationEngine {
 
 		this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
+		let cut = false;
+
 		for (const name of PART_NAMES) {
 
 			const part = expression[name];
 			const pose = this.poses.get(name);
+			if (!part || !pose) continue;
 
-			if (part && pose) this.drawPart(expression.mode, part.render, pose, index, amount);
+			this.drawPart(expression.mode, part.render, pose, index, amount, cut);
+
+			if (name === "head") cut = this.hasShape(expression.mode, part.render, pose);
 
 		};
 
 	};
 
-	private drawPart = (mode: FEEMode, render: FEERender, pose: FEEPose, index: number, amount: number): void => {
+	private drawPart = (mode: FEEMode, render: FEERender, pose: FEEPose, index: number, amount: number, cut: boolean): void => {
 
 		this.context.save();
+
+		if (cut) this.context.globalCompositeOperation = "destination-out";
 
 		this.context.translate(pose.x + pose.width / 2, pose.y + pose.height / 2);
 		this.context.rotate(pose.rotation * Math.PI / 180);
@@ -336,7 +348,6 @@ export class AnimationEngine {
 
 	};
 
-	// ONDE A CURVA DO CANTO COMEÇA, NA DIREÇÃO DO VIZINHO
 	private cornerEdge = (vertices: [number, number][], corners: number[], corner: number, neighbor: number): [number, number] => {
 
 		const [x, y] = vertices[corner];
@@ -407,7 +418,10 @@ export class AnimationEngine {
 
 		this.tracePath(vertices, radii, controls.map((value, i) => value * (i % 2 === 0 ? pose.width : pose.height)));
 
-		this.context.fillStyle = this.expression?.color || "white";
+		// this.context.fillStyle = this.expression?.color || "white";
+		// this.context.fill();
+
+		this.context.fillStyle = this.context.globalCompositeOperation === "destination-out" ? "black" : this.expression?.color || "white";
 		this.context.fill();
 
 	};
