@@ -1,5 +1,5 @@
 
-<img width="100%" alt="Feelib Banner" src="https://github.com/user-attachments/assets/05f00b00-55b5-4702-8222-f2577da491c8" />
+<img width="100%" alt="Feelib Banner" src="https://github.com/user-attachments/assets/71c9a2e5-f1a2-4017-aa7a-c6d8652707a7" />
 
 # Feelib · Facial Expression Engine
 
