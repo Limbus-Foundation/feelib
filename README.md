@@ -1,6 +1,7 @@
-# Feelib — Facial Expression Engine
 
-<img width="100%" alt="Feelib Banner" src="https://github.com/user-attachments/assets/2fb46069-0ba5-4b0e-96dd-d0e46399bee8" />
+<img width="100%" alt="Feelib Banner" src="https://github.com/user-attachments/assets/05f00b00-55b5-4702-8222-f2577da491c8" />
+
+# Feelib · Facial Expression Engine
 
 **Procedural Facial Animation Engine for JavaScript / TypeScript.**
 
