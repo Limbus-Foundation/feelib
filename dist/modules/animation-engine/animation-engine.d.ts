@@ -1,0 +1,38 @@
+import type { FEEExpression } from "../../types/types.js";
+export declare class AnimationEngine {
+    private readonly canvas;
+    private readonly context;
+    private expression;
+    private poses;
+    private fromPoses;
+    private images;
+    private frameId;
+    private startTime;
+    constructor(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D);
+    play: (expression: FEEExpression) => void;
+    stop: () => void;
+    private lerp;
+    private ease;
+    private lerpPose;
+    private keyframe;
+    private poseAt;
+    private isFrames;
+    private countSegments;
+    private frameAt;
+    private isBezierFrames;
+    private curvesAt;
+    private isCurved;
+    private controlsAt;
+    private cornersAt;
+    private lerpPolygon;
+    private animate;
+    private draw;
+    private drawPart;
+    private drawImage;
+    private tracePath;
+    private cornerEdge;
+    private isStraight;
+    private angleBetween;
+    private limitRadius;
+    private drawPolygon;
+}

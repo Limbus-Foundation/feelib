@@ -1,5 +1,13 @@
 // ANIMATION ENGINE [CLASS] :
 
+import type {
+    FEEMode,
+    FEEPart,
+    FEEExpression,
+    FEEPolygon,
+    FEEBezier
+} from "../../types/types.js";
+
 type FEEPartName = "leftEye" | "rightEye" | "nose" | "mouth";
 type FEERender = FEEPart["render"];
 

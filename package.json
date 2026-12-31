@@ -1,22 +1,58 @@
 {
-  "name": "uibuilder-web-template",
-  "private": true,
-  "version": "0.0.0",
-  "type": "module",
-  "scripts": {
-    "dev": "run-p vite scss",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "vite": "vite",
-    "scss": "sass --watch src/scss/global.scss:./src/css/global.css"
-  },
-  "devDependencies": {
-    "typescript": "~6.0.2",
-    "vite": "^8.2.0"
-  },
-  "dependencies": {
-    "@limbusfoundation/uibuilder": "^1.6.0",
-    "sass": "^1.99.0",
-    "npm-run-all2": "^9.0.3"
-  }
+    "name": "@limbusfoundation/feelib",
+    "version": "1.0.0",
+    "description": "FEE ( Facial Expression Engine ) is a procedural facial animation library for creating and animating expressive digital characters using Canvas 2D, polygons and Bézier curves.",
+    "publishConfig": {
+        "access": "public"
+    },
+    "keywords": [
+        "feelib",
+        "fee",
+        "facial-expression",
+        "facial-animation",
+        "animation-engine",
+        "canvas",
+        "canvas-2d",
+        "procedural-animation",
+        "bezier",
+        "polygon",
+        "digital-character",
+        "mascot"
+    ],
+    "homepage": "",
+    "bugs": {
+        "url": "https://github.com/Limbus-Foundation/feelib/issues"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Limbus-Foundation/feelib.git"
+    },
+    "license": "MIT",
+    "author": "Limbus Foundation",
+    "type": "module",
+    "types": "./dist/app.d.ts",
+    "main": "./dist/app.js",
+    "scripts": {
+        "dev": "run-p vite scss",
+        "build:vite": "tsc && vite build",
+        "build:ts": "tsc",
+        "preview": "vite preview",
+        "vite": "vite",
+        "scss": "sass --watch src/scss/global.scss:./src/css/global.css"
+    },
+    "devDependencies": {
+        "@types/node": "^26.1.1",
+        "typescript": "^7.0.2"
+    },
+    "exports": {
+        ".": {
+            "types": "./dist/app.d.ts",
+            "import": "./dist/app.js"
+        }
+    },
+    "dependencies": {
+        "@limbusfoundation/uibuilder": "^1.6.0",
+        "sass": "^1.99.0",
+        "npm-run-all2": "^9.0.3"
+    }
 }
